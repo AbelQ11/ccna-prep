@@ -6,9 +6,34 @@
   var STATES_KEY = "ccna350-lab-states";
   var T0 = { k: 0, i: 0, log: "", h: [], hi: 0 };
   var root;
+  var VOCAB = null;
 
   function initialLog() {
-    return "Simulated Cisco IOS terminal. Type commands one at a time (abbreviations accepted; press Tab to auto-complete).\n";
+    return "Simulated Cisco IOS terminal. Type commands one at a time (abbreviations accepted; Tab = auto-complete, ? = help, Ctrl+C = cancel).\n";
+  }
+
+  function getVocab() {
+    if (VOCAB) return VOCAB;
+    VOCAB = [];
+    TPS.forEach(function (lab) {
+      lab.s.forEach(function (step) {
+        step[3].split(/\s+/).forEach(function (w) {
+          if (VOCAB.indexOf(w) < 0) VOCAB.push(w);
+        });
+      });
+    });
+    return VOCAB;
+  }
+
+  function renderLog(text) {
+    return String(text).split("\n").map(function (line) {
+      var cls = "";
+      if (/^%(LINK|LINEPROTO|SYS|SSH|SYSLOG|CDP|DTP|EC|SPANTREE|DHCP|NAT|OSPF)/i.test(line)) cls = "sys";
+      else if (/^%/.test(line) || /^(Incorrect|Invalid|Ambiguous|Incomplete)/i.test(line)) cls = "err";
+      else if (/^(Hint:|\^C|\s*\^)/.test(line)) cls = "hint";
+      if (!cls) return u.esc(line);
+      return '<span class="' + cls + '">' + u.esc(line) + '</span>';
+    }).join("\n");
   }
 
   function readStates() {
@@ -76,12 +101,12 @@
       ST.map(function (s, k) {
         return '<li class="' + (k < T0.i ? "d" : k === T0.i ? "c" : "") + '">' +
           (k < T0.i ? "✔ " : "") + u.esc(s[1]) + "</li>";
-      }).join("") + '</ol></div><div class="term" id="tm">' + u.esc(T0.log) + '</div>' +
+      }).join("") + '</ol></div><div class="term" id="tm">' + renderLog(T0.log) + '</div>' +
       (done
         ? '<div class="v ok">Lab completed!</div><p class="row"><button class="btn" id="rs">Restart</button>' +
           (T0.k + 1 < TPS.length ? '<button class="btn ghost" id="nxt">Next lab</button>' : '') + '</p>'
         : '<div class="row" style="margin-top:8px"><span class="mono" id="pr">' + u.esc(ST[T0.i][0]) +
-          '</span><input id="cm" placeholder="Type the IOS command (Tab to auto-complete)" autocomplete="off" autocapitalize="off" spellcheck="false">' +
+          '</span><input id="cm" placeholder="Type the IOS command (Tab = complete, ? = help)" autocomplete="off" autocapitalize="off" spellcheck="false">' +
           '<button class="btn" id="ok">Validate</button><button class="btn ghost" id="hn">Hint</button></div>');
 
     u.$("tk").value = T0.k;
@@ -110,6 +135,7 @@
       var v = u.$("cm").value.trim().replace(/\s+/g, " ");
       if (!v) return;
       var s = ST[T0.i];
+      var hint = s[3];
       T0.log += s[0] + v + "\n";
       T0.h.push(v);
       T0.hi = T0.h.length;
@@ -117,7 +143,18 @@
         T0.i++;
         if (s[4]) T0.log += s[4] + "\n";
       } else {
-        T0.log += "% Incorrect command for this step: " + s[1] + "\n";
+        var vt = v.split(/\s+/), ht = hint.split(/\s+/);
+        var allPrefix = vt.length < ht.length && vt.every(function (t, i) {
+          return ht[i] && ht[i].toLowerCase().indexOf(t.toLowerCase()) === 0;
+        });
+        if (allPrefix) {
+          T0.log += "% Incomplete command.\n";
+        } else {
+          var col = 0, minLen = Math.min(v.length, hint.length);
+          while (col < minLen && v[col].toLowerCase() === hint[col].toLowerCase()) col++;
+          T0.log += new Array(s[0].length + col + 1).join(" ") + "^\n" +
+            "% Invalid input detected at '^' marker.\n";
+        }
       }
       saveCurrentState();
       tp();
@@ -147,15 +184,7 @@
       }
 
       if (!candidate) {
-        var vocab = [];
-        TPS.forEach(function (lab) {
-          lab.s.forEach(function (step) {
-            step[3].split(/\s+/).forEach(function (w) {
-              if (vocab.indexOf(w) < 0) vocab.push(w);
-            });
-          });
-        });
-        var matches = vocab.filter(function (w) { return startsWith(current, w); });
+        var matches = getVocab().filter(function (w) { return startsWith(current, w); });
         if (!matches.length) return;
         if (matches.length === 1) {
           candidate = matches[0];
@@ -177,11 +206,68 @@
       try { inp.setSelectionRange(pos, pos); } catch (err) {}
     }
 
+    function showHelp(value) {
+      var expected = ST[T0.i][3].split(/\s+/);
+      var hasTrailing = /\s$/.test(value);
+      var tokens = value.trim() ? value.trim().split(/\s+/) : [];
+      var idx = hasTrailing ? tokens.length : (tokens.length ? tokens.length - 1 : 0);
+      var current = (!hasTrailing && tokens.length) ? tokens[tokens.length - 1] : "";
+      var matches;
+
+      if (current) {
+        matches = getVocab().filter(function (w) {
+          return w.toLowerCase().indexOf(current.toLowerCase()) === 0;
+        });
+      } else {
+        var prevOk = true;
+        for (var j = 0; j < idx; j++) {
+          if (!tokens[j] || expected[j].toLowerCase().indexOf(tokens[j].toLowerCase()) !== 0) {
+            prevOk = false;
+            break;
+          }
+        }
+        if (prevOk && idx < expected.length) matches = [expected[idx]];
+        else matches = [];
+      }
+
+      matches = matches.filter(function (m, i) { return matches.indexOf(m) === i; }).sort();
+      T0.log += ST[T0.i][0] + value.replace(/\?+/g, "") + "?\n";
+      if (matches.length) {
+        T0.log += matches.map(function (m) { return "  " + m; }).join("\n") + "\n";
+      } else {
+        T0.log += "% No matching command.\n";
+      }
+      saveCurrentState();
+      tp();
+      var inp = u.$("cm");
+      if (inp) {
+        inp.value = value.replace(/\?+/g, "");
+        inp.focus();
+        try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (err) {}
+      }
+    }
+
     u.$("ok").onclick = run;
+    u.$("cm").addEventListener("input", function () {
+      var val = this.value;
+      if (val.indexOf("?") >= 0) {
+        var clean = val.replace(/\?+/g, "");
+        this.value = clean;
+        showHelp(clean);
+      }
+    });
     u.$("cm").onkeydown = function (e) {
       if (e.key === "Tab") {
         e.preventDefault();
         completeInput();
+      } else if (e.key === "?") {
+        e.preventDefault();
+        showHelp(this.value);
+      } else if (e.ctrlKey && e.key.toLowerCase() === "c") {
+        e.preventDefault();
+        T0.log += ST[T0.i][0] + this.value + "^C\n";
+        saveCurrentState();
+        tp();
       } else if (e.key === "Enter") run();
       else if (e.key === "ArrowUp" && T0.hi > 0) {
         T0.hi--;
