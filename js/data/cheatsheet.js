@@ -306,6 +306,56 @@
   '<p class="mu">Find the smallest h such that 2<sup>h</sup> − 2 ≥ N, then use prefix = 32 − h.</p>'+
   tbl(["Required hosts","Try h = 5","Try h = 6","Result"],[["50","2<sup>5</sup> − 2 = 30 (too small)","2<sup>6</sup> − 2 = 62 (enough)","h = 6 → /26 = 255.255.255.192"]])+
   '<p class="mu">Worked example — 192.168.10.0/26: host bits = 6, total addresses = 64, usable hosts = 62; block size = 256 − 192 = 64, so the /26 subnets start at .0, .64, .128 and .192 (network .64 → hosts .65–.126 → broadcast .127).</p>'],
+  ["Subnetting drills: how to solve each exercise",
+    '<h2>1. Analyze an address</h2>' +
+    '<p class="mu">Goal: from an IP address and prefix, find the subnet mask, network address, first and last host, broadcast address and number of usable hosts.</p>' +
+    '<ol>' +
+    '<li><b>Convert the prefix to a mask:</b> write the prefix bits as 1s then fill with 0s. Example: /26 = 11111111.11111111.11111111.11000000 = 255.255.255.192.</li>' +
+    '<li><b>Find the interesting octet:</b> the octet whose mask is neither 0 nor 255. Block size = 256 − mask value in that octet. Example: /26 has 192 in the 4th octet, so block size = 256 − 192 = 64.</li>' +
+    '<li><b>Network address:</b> round the address in the interesting octet down to a multiple of the block size, and set all host octets to 0. Example: 192.168.10.77/26 — multiples of 64 are 0, 64, 128, 192; 77 falls in the 64–127 block, so network = 192.168.10.64.</li>' +
+    '<li><b>Broadcast address:</b> network address + block size − 1 (all host bits set to 1). Example: 192.168.10.64 + 64 − 1 = 192.168.10.127.</li>' +
+    '<li><b>First and last usable hosts:</b> first host = network + 1; last host = broadcast − 1. Example: 192.168.10.65 and 192.168.10.126.</li>' +
+    '<li><b>Usable hosts:</b> 2<sup>host bits</sup> − 2. Example: /26 has 6 host bits, so 2<sup>6</sup> − 2 = 62.</li>' +
+    '</ol>' +
+    tbl(["Prefix","Mask","Block size","Example IP","Network","Broadcast","First host","Last host","Hosts"],[
+    ["/25","255.255.255.128","128","192.168.10.200","192.168.10.128","192.168.10.255","192.168.10.129","192.168.10.254","126"],
+    ["/26","255.255.255.192","64","192.168.10.77","192.168.10.64","192.168.10.127","192.168.10.65","192.168.10.126","62"],
+    ["/28","255.255.255.240","16","10.1.1.30","10.1.1.16","10.1.1.31","10.1.1.17","10.1.1.30","14"],
+    ["/20","255.255.240.0","16 in 3rd octet","172.16.45.14","172.16.32.0","172.16.47.255","172.16.32.1","172.16.47.254","4094"]
+    ]) +
+    '<p class="mu">When the prefix is a multiple of 8, there is no split octet: copy the masked octets and set the remaining octets to 0 for the network, or 255 for the broadcast.</p>' +
+
+    '<h2>2. Prefix for N hosts</h2>' +
+    '<p class="mu">Goal: choose the longest prefix (smallest subnet) that can contain at least N usable hosts.</p>' +
+    '<ol>' +
+    '<li><b>Remember the rule:</b> usable hosts = 2<sup>h</sup> − 2, where h is the number of host bits (h = 32 − prefix).</li>' +
+    '<li><b>Find the smallest h</b> such that 2<sup>h</sup> − 2 ≥ N. Common values: h=2 → 2 hosts, h=3 → 6, h=4 → 14, h=5 → 30, h=6 → 62, h=7 → 126, h=8 → 254, h=9 → 510, h=10 → 1022, h=11 → 2046.</li>' +
+    '<li><b>Compute the prefix:</b> prefix = 32 − h. Then convert that prefix to dotted-decimal mask.</li>' +
+    '<li><b>Check:</b> one fewer host bit would not fit N hosts, and the chosen h fits N hosts.</li>' +
+    '</ol>' +
+    tbl(["Required hosts","Too small","Fits","Host bits (h)","Prefix","Mask"],[
+    ["50","h=5 → 30","h=6 → 62","6","/26","255.255.255.192"],
+    ["100","h=6 → 62","h=7 → 126","7","/25","255.255.255.128"],
+    ["500","h=8 → 254","h=9 → 510","9","/23","255.255.254.0"],
+    ["1000","h=9 → 510","h=10 → 1022","10","/22","255.255.252.0"],
+    ["2000","h=10 → 1022","h=11 → 2046","11","/21","255.255.248.0"]
+    ]) +
+    '<p class="mu">Example N=500: h=8 gives only 254 hosts (too small); h=9 gives 510 hosts, so prefix = 32 − 9 = /23 = 255.255.254.0.</p>' +
+
+    '<h2>3. Binary conversion</h2>' +
+    '<p class="mu">Goal: convert one octet between decimal (0–255) and an 8-bit binary string.</p>' +
+    '<ol>' +
+    '<li><b>Decimal → binary:</b> use the weights 128, 64, 32, 16, 8, 4, 2, 1. From left to right, write 1 if the weight fits in the remaining value and subtract it; otherwise write 0. Always write all 8 bits, including leading zeros.</li>' +
+    '<li><b>Binary → decimal:</b> multiply each bit by its weight and add the results.</li>' +
+    '<li><b>Check:</b> the binary result must contain exactly 8 bits and represent 0–255.</li>' +
+    '</ol>' +
+    tbl(["Weight","128","64","32","16","8","4","2","1","Binary"],[
+    ["Decimal 172","1","0","1","0","1","1","0","0","10101100"],
+    ["Decimal 214","1","1","0","1","0","1","1","0","11010110"],
+    ["Decimal 5","0","0","0","0","0","1","0","1","00000101"]
+    ]) +
+    '<p class="mu">Decimal → binary examples: 172 = 128 + 32 + 8 + 4 = 10101100. 5 = 4 + 1 = 00000101 (pad with leading zeros).</p>' +
+    '<p class="mu">Binary → decimal example: 11010110 = 128 + 64 + 16 + 4 + 2 = 214. Tip: split each octet into two 4-bit nibbles; each nibble converts to one hexadecimal digit.</p>'],
   ["Special IPv4 ranges",tbl(["Range","Purpose"],[["10.0.0.0/8","Private"],["172.16.0.0/12 (172.16 to 172.31)","Private"],["192.168.0.0/16","Private"],["127.0.0.0/8","Loopback"],["169.254.0.0/16","APIPA (link-local)"],["224.0.0.0/4","Multicast (Class D)"],["240.0.0.0/4","Experimental (Class E)"],["255.255.255.255","Limited broadcast"]])],
   ["IPv6 addresses",tbl(["Prefix","Type"],[["2000::/3","Global unicast (GUA)"],["FE80::/10","Link-local (LLA)"],["FC00::/7","Unique local (ULA)"],["FF00::/8","Multicast"],["FF02::1 / FF02::2","All nodes / all routers"],["::1/128","Loopback"],["::/128","Unspecified"],["2001:db8::/32","Documentation"]])+'<p class="mu">Compression: remove leading zeros in each hextet, and use “::” once to replace a single run of all-zero hextets. EUI-64: split the MAC, insert FFFE in the middle and invert the 7th bit.</p>'],
   ["Verification commands",tbl(["Command","Shows"],[["show ip interface brief","IP address and status of every interface"],["show running-config","Active configuration (RAM)"],["show startup-config","Saved configuration (NVRAM)"],["show ip route","Routing table"],["show interfaces","Interface details and error counters"],["show version","IOS version, uptime, configuration register"],["show arp","ARP table"],["show mac address-table","Switch MAC address table"],["show ipv6 interface brief","IPv6 addresses of interfaces"],["show cdp neighbors","Directly connected Cisco neighbors"],["show etherchannel summary","EtherChannel bundle and protocol state"],["show access-lists","ACL entries and match counters"]])],
