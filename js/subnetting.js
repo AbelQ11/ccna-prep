@@ -40,19 +40,65 @@
     drawSR();
   }
 
+  function poolInfo(c) {
+    var o = Math.floor(c.p / 8), r = c.p % 8;
+    var ips = u.i2s(c.ip).split(".");
+    if (!r) {
+      var val0 = +ips[o];
+      return {
+        octet: o + 1,
+        blockSize: 256,
+        start: 0,
+        end: 255,
+        pools: [[0, 255]],
+        value: val0
+      };
+    }
+    var mo = (c.m >>> (24 - 8 * o)) & 255;
+    var bs = 256 - mo;
+    var pools = [];
+    for (var start = 0; start < 256; start += bs) {
+      pools.push([start, start + bs - 1]);
+    }
+    var v = +ips[o];
+    var nb = Math.floor(v / bs) * bs;
+    return {
+      octet: o + 1,
+      blockSize: bs,
+      start: nb,
+      end: nb + bs - 1,
+      pools: pools,
+      value: v
+    };
+  }
+
+  function poolLabel(p) {
+    return p.start + "-" + p.end;
+  }
+
+  function parsePool(v) {
+    var s = String(v).trim().replace(/[–—]/g, "-").replace(/\bto\b/gi, "-").replace(/\s+/g, "");
+    var m = s.match(/^(\d{1,3})-(\d{1,3})$/);
+    if (!m) return null;
+    return [+m[1], +m[2]];
+  }
+
   function expl(c) {
     var o = Math.floor(c.p / 8), r = c.p % 8, ips = u.i2s(c.ip).split(".");
+    var pi = poolInfo(c);
     if (!r) {
       return "The /" + c.p + " prefix falls exactly on an octet boundary: the first " + o +
-        " octets are copied, and the rest is 0 for the network address and 255 for the broadcast address.";
+        " octets are copied, and the rest is 0 for the network address and 255 for the broadcast address. " +
+        "The IP pool in octet " + pi.octet + " is " + poolLabel(pi) + ".";
     }
     var mo = (c.m >>> (24 - 8 * o)) & 255;
     var bs = 256 - mo;
     var v = +ips[o];
     var nb = Math.floor(v / bs) * bs;
     return "Interesting octet: octet " + (o + 1) + " (mask " + mo + "). Block size = 256 − " + mo +
-      " = <b>" + bs + "</b>. Multiples of " + bs + ": …, " + nb + ", " + (nb + bs) +
-      ", … The value " + v + " falls in the block " + nb + " to " + (nb + bs - 1) +
+      " = <b>" + bs + "</b>. Pools: " +
+      pi.pools.map(function (x) { return x[0] + "-" + x[1]; }).join(", ") +
+      ". The value " + v + " falls in the pool <b>" + nb + "-" + (nb + bs - 1) + "</b>" +
       ". Network = " + u.i2s(c.net) + ", broadcast = " + u.i2s(c.bc) +
       ". Hosts = 2<sup>" + (32 - c.p) + "</sup> − 2 = " + c.h +
       '.<br><span class="mono">' +
@@ -63,8 +109,11 @@
   function drawSR() {
     var c = SR.cur, f, q;
     if (SR.kind === "an") {
-      q = 'Analyze the address <b class="mono">' + u.i2s(c.ip) + '/' + c.p + '</b>';
-      f = [["mk", "Subnet mask"], ["net", "Network address"], ["f", "First host"], ["l", "Last host"], ["bc", "Broadcast address"], ["h", "Usable hosts"]];
+      var pi = poolInfo(c);
+      var poolsText = pi.pools.map(function (x) { return x[0] + "-" + x[1]; }).join(", ");
+      q = 'Analyze the address <b class="mono">' + u.i2s(c.ip) + '/' + c.p + '</b>' +
+        '<br><span class="mu">IP pools in octet ' + pi.octet + ': ' + poolsText + '</span>';
+      f = [["mk", "Subnet mask"], ["pool", "IP pool in octet " + pi.octet + " (e.g. 64-127)"], ["net", "Network address"], ["f", "First host"], ["l", "Last host"], ["bc", "Broadcast address"], ["h", "Usable hosts"]];
     } else if (SR.kind === "nh") {
       q = 'What is the longest prefix (smallest subnet) that can hold <b>' + c.hn.toLocaleString("en-US") + '</b> hosts?';
       f = [["p", "Prefix (e.g. /26)"]];
@@ -82,7 +131,8 @@
       '<option value="d">Hard</option></select></label><span class="mu">Series: ' + SR.ok + ' / ' + SR.n + '</span></div></div>' +
       '<div class="card"><p>' + q + '</p><div class="grid">' +
       f.map(function (x) {
-        return '<label>' + x[1] + '<input id="f_' + x[0] + '" autocomplete="off" inputmode="decimal" spellcheck="false"></label>';
+        var im = x[0] === "pool" ? "text" : "decimal";
+        return '<label>' + x[1] + '<input id="f_' + x[0] + '" autocomplete="off" inputmode="' + im + '" spellcheck="false"></label>';
       }).join("") + '</div>' +
       '<p class="row"><button class="btn" id="ck">Check</button><button class="btn ghost" id="sv">Show solution</button>' +
       '<button class="btn ghost" id="nw">New exercise</button></p><div id="so"></div></div>';
@@ -112,7 +162,12 @@
 
     if (SR.kind === "an") {
       var ip = function (n) { return function (v) { return u.s2i(v) === n; }; };
+      var pi = poolInfo(c);
       t("mk", ip(c.m), u.i2s(c.m));
+      t("pool", function (v) {
+        var range = parsePool(v);
+        return range && range[0] === pi.start && range[1] === pi.end;
+      }, poolLabel(pi));
       t("net", ip(c.net), u.i2s(c.net));
       t("f", ip(c.f), u.i2s(c.f));
       t("l", ip(c.l), u.i2s(c.l));

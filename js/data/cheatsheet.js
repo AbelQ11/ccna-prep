@@ -8,6 +8,15 @@
   var MEMO=[
   ["CCNA 200-301 exam domains",tbl(["Domain","Weight","Questions in this site"],[["Network Fundamentals","20%","70"],["Network Access","20%","70"],["IP Connectivity","25%","88"],["IP Services","10%","35"],["Security Fundamentals","15%","52"],["Automation & Programmability","10%","35"]])+'<p class="mu">Total: 350 questions. Passing score is set by Cisco; aim for 82% or better on practice sets.</p>'],
   ["OSI and TCP/IP models",tbl(["OSI layer","PDU","Device / example","TCP/IP"],[["7 Application","Data","HTTP, DNS, DHCP","Application"],["6 Presentation","Data","Encryption, compression","Application"],["5 Session","Data","Dialogs, sessions","Application"],["4 Transport","Segment (TCP) / datagram (UDP)","Ports","Transport"],["3 Network","Packet","Router, IP, ICMP","Internet"],["2 Data Link","Frame","Switch, MAC, ARP","Network Access"],["1 Physical","Bits","Cables, hub, signals","Network Access"]])],
+  ["Network devices in the OSI model",tbl(["OSI layer","Devices / equipment","Why it belongs there"],[
+  ["7 Application","Proxy server, web application firewall (WAF), application gateway","Inspects or proxies application protocols such as HTTP, DNS and SMTP."],
+  ["6 Presentation","TLS/encryption gateways and compression devices","Handles data format, encryption and compression."],
+  ["5 Session","Session-aware proxies and gateways","Opens, manages and terminates communication sessions."],
+  ["4 Transport","Stateful firewall, Layer 4 load balancer, port filter","Tracks TCP/UDP ports and connections."],
+  ["3 Network","Router, Layer 3 switch, VPN router, stateful firewall (IP filtering)","Forwards packets using logical IP addresses and routing tables."],
+  ["2 Data Link","Layer 2 switch, bridge, NIC, wireless access point (AP)","Forwards frames using MAC addresses; APs bridge Wi-Fi and Ethernet at Layer 2."],
+  ["1 Physical","Hub, repeater, cable, connector, transceiver, media converter, patch panel","Transmits bits as electrical, optical or radio signals without addressing."]
+  ])+'<p class="mu">Many modern devices work at several layers: a multilayer/Layer 3 switch performs Layer 2 switching and Layer 3 routing; a next-generation firewall or IPS can inspect traffic up to Layer 7; a wireless LAN controller centrally manages APs while client traffic is forwarded at Layer 2.</p>'],
   ["Ports to know",tbl(["Port","Protocol","Transport"],[["20 / 21","FTP data / control","TCP"],["22","SSH, SFTP, SCP","TCP"],["23","Telnet","TCP"],["25","SMTP","TCP"],["53","DNS","UDP (TCP for large transfers)"],["67 / 68","DHCPv4 server / client","UDP"],["69","TFTP","UDP"],["80","HTTP","TCP"],["110","POP3","TCP"],["123","NTP","UDP"],["143","IMAP","TCP"],["161 / 162","SNMP / traps","UDP"],["443","HTTPS","TCP"],["514","Syslog","UDP"],["830","NETCONF over SSH","TCP"]])],
   ["IOS modes and prompts",tbl(["Prompt","Mode","How to enter"],[["Router>","User EXEC","log in"],["Router#","Privileged EXEC","enable"],["Router(config)#","Global configuration","configure terminal"],["Router(config-if)#","Interface configuration","interface g0/0"],["Router(config-line)#","Line configuration","line console 0 / line vty 0 4"],["—","Return one level","exit"],["—","Return directly to privileged EXEC","end or Ctrl+Z"]])],
   ["IOS basics & device commands",tbl(["Command","Mode","What it does"],[
@@ -324,6 +333,7 @@
     ["/20","255.255.240.0","16 in 3rd octet","172.16.45.14","172.16.32.0","172.16.47.255","172.16.32.1","172.16.47.254","4094"]
     ]) +
     '<p class="mu">When the prefix is a multiple of 8, there is no split octet: copy the masked octets and set the remaining octets to 0 for the network, or 255 for the broadcast.</p>' +
+    '<p class="mu"><b>IP pools in the interesting octet:</b> divide 0–255 into blocks of the block size. For /26 (block 64): 0-63, 64-127, 128-191, 192-255. For /28 (block 16): 0-15, 16-31, …, 240-255. The address belongs to the pool that contains its interesting-octet value.</p>' +
 
     '<h2>2. Prefix for N hosts</h2>' +
     '<p class="mu">Goal: choose the longest prefix (smallest subnet) that can contain at least N usable hosts.</p>' +
